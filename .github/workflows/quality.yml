@@ -1,0 +1,44 @@
+name: Structural quality
+on:
+  workflow_call:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: jaredforrest/code-quality
+          ref: main
+          path: policy
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Verify checker
+        working-directory: policy
+        run: |
+          python -m pip install --disable-pip-version-check --only-binary=:all: --require-hashes -r locked.txt
+          python -m unittest
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          path: project
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Compare committed files
+        working-directory: project
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [[ -z "$BASE" || "$BASE" == 0000000000000000000000000000000000000000 ]]; then
+            BASE=$(git rev-parse --verify HEAD^ 2>/dev/null || true)
+          fi
+          args=()
+          if [[ -n "$BASE" ]]; then args+=(--base "$BASE"); fi
+          time python ../policy/check.py "${args[@]}"
