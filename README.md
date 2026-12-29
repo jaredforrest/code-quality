@@ -146,19 +146,34 @@ other languages and upstream Git submodules need separate review.
 
 ## Local pre-push check
 
+On workstations with the managed Git hook, new clones inherit the check
+automatically. Verify it from a checkout with the commands below.
+
+```sh
+git hook list --show-scope pre-push
+git config --show-origin --get hook.shared-quality.command
+```
+
+For participating GitHub destinations, pushes to main and master refresh
+this repository's main branch and reuse a sandboxed checker cached by
+commit ID. A failed refresh stops the push. Changes to the dependencies
+also need a matching update to the workstation's pinned policy lockfile.
+A local command overrides the managed one, so avoid installing both.
+
+The checker compares the outgoing commit with the remote tip even when
+another branch is checked out. If the remote tip is missing locally, it
+checks the full tree. Other branches and deletions are skipped. Local
+checks can be bypassed. The shared workflow runs independently.
+
+### Manual installation on unmanaged machines
+
 Build with `cargo build --release --locked` and install the trusted binary
-outside the working tree. On Git versions supporting `git hook list` and
-configured hooks, run these commands in each participating checkout.
+outside the working tree. With Git supporting configured hooks, run these
+commands in each participating checkout. This manual installation requires
+a rebuild after policy changes.
 
 ```sh
 git config --local hook.shared-quality.command '/absolute/path/to/code-quality --pre-push'
 git config --local hook.shared-quality.event pre-push
 git hook list pre-push
 ```
-
-This keeps other hooks in place. The check reads the commits being pushed
-to main or master, even when a different branch is checked out. It compares
-against the remote tip or checks the full tree when that tip is unavailable.
-Other branches and deletions are skipped. Update the installed binary after
-policy changes. Local hooks can be bypassed and do not propagate on clone.
-The shared workflow independently uses the latest published policy.
