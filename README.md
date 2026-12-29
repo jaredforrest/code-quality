@@ -32,7 +32,7 @@ Nested closures contribute to enclosing complexity. Grammar recovery, macros and
 embedded languages can miss constructs. Run native compilers and linters too.
 
 Other recognized sources including Nushell, PowerShell, SQL, stylesheets, markup,
-workflows and build configuration get file limits. See [metrics.py](metrics.py)
+workflows and build configuration get file limits. See [src/language.rs](src/language.rs)
 for mappings and exclusions including vendored sources, generated directories,
 translation resources and data manifests. Review unrecognized languages manually.
 
@@ -81,16 +81,16 @@ tracked blobs without running project code. A failed push check reports a proble
 after the push. Branch protection is configured separately.
 
 For local use, clone this repository alongside the project. From this checkout
-with Python 3.12, Git and a Rust 2024 toolchain installed on Linux, run
+with Git, Rust 1.90 or newer and a C/C++ toolchain for the pinned Tree-sitter
+grammars, run
 
 ```sh
-python3.12 -m venv .venv
-.venv/bin/python -m pip install --only-binary=:all: --require-hashes -r locked.txt
-PYTHON="$PWD/.venv/bin/python" cargo test --offline --locked
-policy=$PWD
+cargo test --locked
+cargo build --release --locked
+policy=$PWD/target/release/code-quality
 cd ../your-project
-"$policy/.venv/bin/python" "$policy/check.py" --base HEAD^
-"$policy/.venv/bin/python" "$policy/check.py" --json
+"$policy" --base HEAD^
+"$policy" --json
 ```
 
 Omit the base for a full inventory with a successful exit code. Supply two committed
@@ -106,11 +106,10 @@ the proposed checker in a separate runner. Consumer repositories never run the
 candidate job.
 
 The Rust tests use disposable Git histories to check CLI status, JSON output,
-language support, generated files and regression detection. They have no crate
-dependencies. Running the scanner itself still requires the pinned Python
-Tree-sitter packages. Private scans load only `check.py`, `metrics.py` and
-`locked.txt` into their isolated environment. Keep these entry points compatible
-until those consumers move to a native checker.
+language support, generated files and regression detection. The native binary
+loads all grammars from its compiled dependencies and invokes only Git at
+runtime. An invalid revision or a Git error exits with status 2. A comparison
+with new violations exits with status 1.
 
 ## Rust migration
 

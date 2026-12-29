@@ -1,0 +1,117 @@
+mod audit;
+mod generated;
+mod git;
+mod language;
+mod metrics;
+mod syntax;
+
+use anyhow::{Context, Result, bail};
+use std::{fmt::Write, process::ExitCode};
+
+// Keep Git's arbitrary path bytes distinct, including invalid UTF-8.
+fn quote(bytes: &[u8], json: bool) -> String {
+    let delimiter = if json { '"' } else { '\'' };
+    let mut output = delimiter.to_string();
+    for chunk in bytes.utf8_chunks() {
+        if json {
+            let escaped = serde_json::to_string(chunk.valid()).unwrap();
+            output.push_str(&escaped[1..escaped.len() - 1]);
+        } else {
+            output.extend(chunk.valid().chars().flat_map(char::escape_debug));
+        }
+        for byte in chunk.invalid() {
+            if json {
+                write!(output, "\\udc{byte:02x}").unwrap();
+            } else {
+                write!(output, "\\x{byte:02x}").unwrap();
+            }
+        }
+    }
+    output.push(delimiter);
+    output
+}
+
+fn json(report: &audit::Report) {
+    let issues = report
+        .issues
+        .iter()
+        .map(|(path, (rule, name, value, line))| {
+            let name = quote(name.as_bytes(), true);
+            format!(
+                "[{}, \"{rule}\", {name}, {value}, {line}]",
+                quote(path, true)
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(", ");
+    let generated = report
+        .generated
+        .iter()
+        .map(|path| quote(path, true))
+        .collect::<Vec<_>>()
+        .join(", ");
+    println!(
+        "{{\"files\": {}, \"issues\": [{issues}], \"generated\": [{generated}]}}",
+        report.files
+    );
+}
+
+fn text(report: &audit::Report) {
+    println!(
+        "Checked {} files. Found {} violations.",
+        report.files,
+        report.issues.len()
+    );
+    for path in &report.generated {
+        println!("  Skipped generated file {}", quote(path, false));
+    }
+    for (path, (rule, name, value, line)) in &report.issues {
+        let path = quote(path, false);
+        if *rule == "rust-required" {
+            println!("  {path}: use Rust for new {name} sources and headers");
+        } else {
+            println!(
+                "  {path}:{line} {} {rule} {value} > {}",
+                quote(name.as_bytes(), false),
+                metrics::limit(rule)
+            );
+        }
+    }
+}
+
+fn run() -> Result<ExitCode> {
+    let mut args = std::env::args().skip(1);
+    let mut base = None;
+    let mut head = "HEAD".to_owned();
+    let mut as_json = false;
+    while let Some(arg) = args.next() {
+        match arg.as_str() {
+            "--help" | "-h" => {
+                println!("Usage: code-quality [--base REF] [--head REF] [--json]");
+                return Ok(ExitCode::SUCCESS);
+            }
+            "--json" => as_json = true,
+            "--base" => base = Some(args.next().context("missing base")?),
+            "--head" => head = args.next().context("missing head")?,
+            _ if arg.starts_with("--base=") => base = Some(arg[7..].to_owned()),
+            _ if arg.starts_with("--head=") => head = arg[7..].to_owned(),
+            _ => bail!("unexpected argument {arg:?}"),
+        }
+    }
+    let report = audit::run(base.as_deref(), &head)?;
+    if as_json {
+        json(&report)
+    } else {
+        text(&report)
+    }
+    Ok(ExitCode::from(u8::from(
+        base.is_some() && !report.issues.is_empty(),
+    )))
+}
+
+fn main() -> ExitCode {
+    run().unwrap_or_else(|err| {
+        eprintln!("code-quality: {err:#}");
+        ExitCode::from(2)
+    })
+}

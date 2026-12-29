@@ -52,6 +52,7 @@ fn grammar_coverage() {
         ("sh", "f() { %s true; }"),
         ("js", "const f = () => { %s }"),
         ("ts", "function f() { %s }"),
+        ("tsx", "function f() { %s return <div/>; }"),
         ("qml", "Item { function f() { %s } }"),
         ("nix", "{ f = x: %s x; }"),
         ("go", "package main\nfunc f() { %s }"),

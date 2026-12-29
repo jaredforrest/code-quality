@@ -93,12 +93,40 @@ impl Repo {
     }
 
     fn scan(&self, args: &[&str], expected: i32) -> String {
-        let python = std::env::var_os("PYTHON").unwrap_or_else(|| "python3".into());
-        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("check.py");
-        run(self.command(python).arg(path).args(args), expected)
+        run(
+            self.command(env!("CARGO_BIN_EXE_code-quality").into())
+                .args(args),
+            expected,
+        )
     }
 
     fn diff(&self, expected: i32) -> String {
         self.scan(&["--base", "HEAD^"], expected)
     }
+}
+
+#[test]
+fn invalid_input_is_distinct_from_a_policy_failure() {
+    let repo = Repo::new();
+    repo.file("main.rs", "");
+    repo.commit();
+    for args in [
+        ["--head", "missing"],
+        ["--base", "-h"],
+        ["--head", "--help"],
+    ] {
+        assert!(repo.scan(&args, 2).is_empty());
+    }
+}
+
+#[test]
+fn raw_git_paths_round_trip_through_json() {
+    use std::os::unix::ffi::OsStrExt;
+    let repo = Repo::new();
+    let path = std::ffi::OsStr::from_bytes(b"tab\t\xff\n.py");
+    fs::write(repo.0.join(path), "").unwrap();
+    repo.commit();
+    let output = repo.scan(&["--json"], 0);
+    assert!(output.contains(r#""tab\t\udcff\n.py""#), "{output}");
+    assert_eq!(repo.scan(&[], 0).lines().count(), 2);
 }

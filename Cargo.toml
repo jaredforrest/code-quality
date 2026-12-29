@@ -1,5 +1,38 @@
 [package]
-name = "code-quality-tests"
+name = "code-quality"
 version = "0.1.0"
 edition = "2024"
 publish = false
+rust-version = "1.90"
+
+[profile.dev]
+debug = 0
+
+[profile.release]
+opt-level = 1
+strip = true
+
+[dependencies]
+anyhow = "1.0.105"
+html5gum = "0.9.2"
+regex = "1.13.2"
+serde_json = "1.0.157"
+tree-sitter = "0.27.3"
+tree-sitter-bash = "0.25.1"
+tree-sitter-c = "0.24.2"
+tree-sitter-c-sharp = "0.25.1"
+tree-sitter-cpp = "0.23.4"
+tree-sitter-go = "0.25.0"
+tree-sitter-java = "0.23.5"
+tree-sitter-javascript = "0.25.0"
+tree-sitter-kotlin-ng = "1.2.0"
+tree-sitter-lua = "0.5.0"
+tree-sitter-nix = "0.3.0"
+tree-sitter-php = "0.26.0"
+tree-sitter-python = "0.25.0"
+tree-sitter-qmljs = "0.3.1"
+tree-sitter-ruby = "0.23.1"
+tree-sitter-rust = "0.24.2"
+tree-sitter-scala = "0.26.15"
+tree-sitter-swift = "0.7.6"
+tree-sitter-typescript = "0.23.2"
