@@ -25,7 +25,7 @@ jobs:
         working-directory: policy
         run: |
           python -m pip install --disable-pip-version-check --only-binary=:all: --require-hashes -r locked.txt
-          python -m unittest
+          PYTHON=$(command -v python) cargo test --offline --locked
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           path: project
@@ -42,3 +42,22 @@ jobs:
           args=()
           if [[ -n "$BASE" ]]; then args+=(--base "$BASE"); fi
           time python ../policy/check.py "${args[@]}"
+
+  candidate:
+    # Exercise the proposed policy only in this repository's own unprivileged PR job.
+    if: github.repository == 'jaredforrest/code-quality' && github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Test proposed checker against disposable Git histories
+        run: |
+          python -m pip install --disable-pip-version-check --only-binary=:all: --require-hashes -r locked.txt
+          cargo fmt --check
+          cargo clippy --offline --locked --all-targets -- -D warnings
+          PYTHON=$(command -v python) cargo test --offline --locked

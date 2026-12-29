@@ -69,7 +69,7 @@ are applied first and do not appear in that list.
   sanitizer runs and release builds for project-specific CI or scheduled checks.
 
 These review items require project tooling and human judgment. The shared job
-enforces the four structural limits only.
+enforces the four structural limits and the [Rust migration rule](#rust-migration).
 
 ## Use
 
@@ -81,12 +81,12 @@ tracked blobs without running project code. A failed push check reports a proble
 after the push. Branch protection is configured separately.
 
 For local use, clone this repository alongside the project. From this checkout
-with Python 3.12 and Git installed, run
+with Python 3.12, Git and a Rust 2024 toolchain installed on Linux, run
 
 ```sh
 python3.12 -m venv .venv
 .venv/bin/python -m pip install --only-binary=:all: --require-hashes -r locked.txt
-.venv/bin/python -m unittest
+PYTHON="$PWD/.venv/bin/python" cargo test --offline --locked
 policy=$PWD
 cd ../your-project
 "$policy/.venv/bin/python" "$policy/check.py" --base HEAD^
@@ -96,6 +96,21 @@ cd ../your-project
 Omit the base for a full inventory with a successful exit code. Supply two committed
 revisions with `--base` and `--head` to fail on regressions. Uncommitted edits are
 excluded. JSON issues contain path, rule, name, measured value and starting line.
+
+## Testing the policy
+
+This repository runs the same comparison on its own pushes and pull requests.
+For every caller the workflow tests the published checker before checking out
+the caller's project. On a pull request here, an additional read-only job tests
+the proposed checker in a separate runner. Consumer repositories never run the
+candidate job.
+
+The Rust tests use disposable Git histories to check CLI status, JSON output,
+language support, generated files and regression detection. They have no crate
+dependencies. Running the scanner itself still requires the pinned Python
+Tree-sitter packages. Private scans load only `check.py`, `metrics.py` and
+`locked.txt` into their isolated environment. Keep these entry points compatible
+until those consumers move to a native checker.
 
 ## Rust migration
 
