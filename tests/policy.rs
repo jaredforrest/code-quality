@@ -130,3 +130,6 @@ fn raw_git_paths_round_trip_through_json() {
     assert!(output.contains(r#""tab\t\udcff\n.py""#), "{output}");
     assert_eq!(repo.scan(&[], 0).lines().count(), 2);
 }
+
+#[path = "policy/push.rs"]
+mod push;

@@ -143,3 +143,22 @@ native ABI declarations in existing headers or generate them from Rust.
 New exceptions require review in this shared policy. No directory-wide
 exception is made for tests or build tooling. Embedded snippets inside
 other languages and upstream Git submodules need separate review.
+
+## Local pre-push check
+
+Build with `cargo build --release --locked` and install the trusted binary
+outside the working tree. On Git versions supporting `git hook list` and
+configured hooks, run these commands in each participating checkout.
+
+```sh
+git config --local hook.shared-quality.command '/absolute/path/to/code-quality --pre-push'
+git config --local hook.shared-quality.event pre-push
+git hook list pre-push
+```
+
+This keeps other hooks in place. The check reads the commits being pushed
+to main or master, even when a different branch is checked out. It compares
+against the remote tip or checks the full tree when that tip is unavailable.
+Other branches and deletions are skipped. Update the installed binary after
+policy changes. Local hooks can be bypassed and do not propagate on clone.
+The shared workflow independently uses the latest published policy.

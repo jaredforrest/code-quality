@@ -3,6 +3,7 @@ mod generated;
 mod git;
 mod language;
 mod metrics;
+mod push;
 mod syntax;
 
 use anyhow::{Context, Result, bail};
@@ -87,8 +88,11 @@ fn run() -> Result<ExitCode> {
     let mut as_json = false;
     while let Some(arg) = args.next() {
         match arg.as_str() {
+            "--pre-push" => return push::check(),
             "--help" | "-h" => {
-                println!("Usage: code-quality [--base REF] [--head REF] [--json]");
+                println!(
+                    "Usage: code-quality [--base REF] [--head REF] [--json] or code-quality --pre-push"
+                );
                 return Ok(ExitCode::SUCCESS);
             }
             "--json" => as_json = true,
