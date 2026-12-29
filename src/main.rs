@@ -68,7 +68,9 @@ fn text(report: &audit::Report) {
     }
     for (path, (rule, name, value, line)) in &report.issues {
         let path = quote(path, false);
-        if *rule == "rust-required" {
+        if *rule == "cargo-artifact" {
+            println!("  {path}: remove the Cargo build output from Git");
+        } else if *rule == "rust-required" {
             let name = if name == "cpp" { "C++" } else { name };
             println!("  {path}: use Rust for new {name} sources and headers");
         } else {

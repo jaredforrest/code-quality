@@ -40,6 +40,9 @@ fn compare(old: Vec<Finding>, mut new: Vec<Finding>) -> Vec<Finding> {
 }
 
 fn scan(batch: &mut Batch, parsers: &mut Parsers, item: &Blob) -> Result<Option<Vec<Finding>>> {
+    if item.lang == "cargo-artifact" {
+        return Ok(Some(vec![("cargo-artifact", String::new(), 1, 1)]));
+    }
     let data = batch.read(item)?;
     if generated::skip(&data, item.html) {
         return Ok(None);

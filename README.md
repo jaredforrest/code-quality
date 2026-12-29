@@ -177,3 +177,11 @@ git config --local hook.shared-quality.command '/absolute/path/to/code-quality -
 git config --local hook.shared-quality.event pre-push
 git hook list pre-push
 ```
+
+## Build outputs and script names
+
+The `cargo-artifact` rule flags tracked `.rlib`, `.rmeta` and
+`.rustc_info.json` files inside Cargo target directories without loading
+the binary data. Other generated target files remain outside source metrics.
+Python interpreter headers are checked even on executables with unfamiliar
+extensions and scripts named as other languages.

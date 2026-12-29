@@ -37,6 +37,7 @@ pub fn findings(parsers: &mut Parsers, lang: &'static str, data: &[u8]) -> Resul
     let mut rows = Vec::new();
     let (grammar, restricted) = match lang {
         "script" if !data.starts_with(b"#!") => return Ok(rows),
+        _ if data.starts_with(b"#!") && interpreter(data).1.is_some() => ("python", Some("python")),
         "script" => interpreter(data),
         "python" | "c" | "cpp" => (lang, Some(lang)),
         _ => (lang, None),

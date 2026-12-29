@@ -143,3 +143,23 @@ fn migration_rules_apply_to_source_templates_without_flagging_data() {
         ])
     );
 }
+
+#[test]
+fn detects_disguised_python_and_cargo_cache_files() {
+    let repo = Repo::new();
+    repo.file("src/main.rs", "fn main() {}");
+    repo.commit();
+    repo.executable("run.custom", "#!/usr/bin/env python3");
+    repo.executable("run.sh", "#!/usr/bin/pypy3");
+    repo.executable("regular.sh", "#!/bin/sh\npython3 -V");
+    repo.file("demo/target/debug/deps/libdemo.rlib", "binary");
+    repo.file("target/.rustc_info.json", "{}");
+    repo.file("target/release/deps/demo.rmeta", "binary");
+    repo.file("vendor/foo/target/lib.rlib", "");
+    repo.file("demo/target/generated.rs", "generated");
+    repo.commit();
+    let report = repo.diff(1);
+    assert!(report.contains("Found 5 violations."), "{report}");
+    assert_eq!(report.matches("use Rust").count(), 2);
+    assert_eq!(report.matches("remove the Cargo build output").count(), 3);
+}

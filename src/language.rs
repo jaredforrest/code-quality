@@ -52,6 +52,9 @@ const LANGUAGES: &[Grammar] = &[
 pub fn identify(path: &str, executable: bool) -> Option<&'static str> {
     let p = Path::new(path);
     let name = p.file_name()?.to_str()?;
+    if cargo_artifact(path, name) {
+        return Some("cargo-artifact");
+    }
     if exclude(path, name) {
         return None;
     }
@@ -78,7 +81,7 @@ pub fn identify(path: &str, executable: bool) -> Option<&'static str> {
     {
         return Some("lines");
     }
-    source_language(suffix)
+    source_language(suffix).or_else(|| executable.then_some("script"))
 }
 
 fn source_language(suffix: &str) -> Option<&'static str> {
@@ -119,4 +122,15 @@ pub fn grammar(name: &str) -> Language {
         .find(|(lang, _, _)| *lang == name)
         .expect("registered grammar");
     make()
+}
+
+fn cargo_artifact(path: &str, name: &str) -> bool {
+    let mut parts = path.split('/');
+    if !parts.any(|p| p == "target") {
+        return false;
+    }
+    let vendored = path
+        .split('/')
+        .any(|p| p != "target" && EXCLUDED.contains(&p));
+    !vendored && (name == ".rustc_info.json" || name.ends_with(".rlib") || name.ends_with(".rmeta"))
 }
