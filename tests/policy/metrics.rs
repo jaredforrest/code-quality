@@ -107,3 +107,42 @@ fn rename_with_spaces_preserves_existing_debt() {
         assert!(!report.contains("use Rust"));
     }
 }
+
+#[test]
+fn authored_rust_templates_use_the_rust_grammar_and_ordinary_limits() {
+    let repo = Repo::new();
+    repo.file("ok.rs.in", &body("render", 60));
+    repo.file("nested.RS.IN", "fn page() {}");
+    repo.commit();
+    repo.file("ok.rs.in", &body("render", 61));
+    repo.file(
+        "nested.RS.IN",
+        &format!("fn page() {{ {} }}", "next()?;".repeat(16)),
+    );
+    repo.file("large.rs.in", &"// blank\n".repeat(201));
+    repo.file(
+        "deep.rs.in",
+        &format!("fn deep(){{{}{}", "if a {".repeat(5), "}".repeat(6)),
+    );
+    repo.file("generated/ignored.rs.in", &body("skip", 100));
+    repo.file(
+        "bindings.rs.in",
+        &format!("// @generated\n{}", body("skip", 100)),
+    );
+    repo.file("data.in", &"anything\n".repeat(201));
+    repo.commit();
+    let report = repo.diff(1);
+    for expected in [
+        "Checked 4 files. Found 4 violations.",
+        "'ok.rs.in':1 'render' body 61 > 60",
+        "'nested.RS.IN':1 'page' decisions 16 > 15",
+        "'large.rs.in':1 '' file 201 > 200",
+        "'deep.rs.in':1 'deep' depth 5 > 4",
+        "Skipped generated file 'bindings.rs.in'",
+    ] {
+        assert!(report.contains(expected), "{report}");
+    }
+    repo.file("ok.rs.in", &body("render", 60));
+    repo.commit();
+    repo.diff(0);
+}

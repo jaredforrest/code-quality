@@ -31,6 +31,12 @@ short-circuit operators and Rust error propagation contribute to decisions.
 Nested closures contribute to enclosing complexity. Grammar recovery, macros and
 embedded languages can miss constructs. Run native compilers and linters too.
 
+Hand-written Rust templates such as `cartridge.rs.in` get the same grammar,
+file, body, decision and depth checks as `.rs` sources. The checker reads the
+template itself, so keep substitutions compatible with the surrounding syntax.
+Also build and test the generated code. Other files ending in `.in` are checked
+only when their inner extension identifies a C, C++ or Python source below.
+
 Other recognized sources including Nushell, PowerShell, SQL, stylesheets, markup,
 workflows and build configuration get file limits. See [src/language.rs](src/language.rs)
 for mappings and exclusions including vendored sources, generated directories,
@@ -113,9 +119,21 @@ with new violations exits with status 1.
 
 ## Rust migration
 
-Write new first-party C or Python functionality in Rust. The shared
-`rust-required` check rejects new .c, .h, .py, .pyi and .pyw files and
-executable extensionless Python scripts with a Python or PyPy shebang.
+Use Rust for new first-party work that would otherwise use C, C++ or Python.
+The shared `rust-required` check rejects new files in these categories.
+
+| Language | Recognized file extensions |
+| --- | --- |
+| C | `.c`, `.h` |
+| C++ sources and headers | `.C`, `.cpp`, `.cxx`, `.cc`, `.c++`, `.cp`, `.hpp`, `.hh`, `.hxx`, `.h++` |
+| C++ implementations and modules | `.ipp`, `.tpp`, `.tcc`, `.txx`, `.inl`, `.cppm`, `.ccm`, `.cxxm`, `.c++m`, `.ixx` |
+| Python | `.py`, `.pyi`, `.pyw` |
+
+Extension matching ignores case except for the distinction between `.C` and
+`.c`. Authored input templates such as `.cpp.in` and `.py.in` follow the same
+rules. Executable extensionless Python scripts with Python or PyPy shebangs
+are also covered. The JSON issue name for C++ is `cpp`.
+
 Existing sources can be maintained or renamed in the same language. Removing
 one closes its exception. Adding it back in a later push fails. Full scans
 list the remaining migration inventory alongside structural findings.

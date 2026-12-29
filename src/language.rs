@@ -22,9 +22,11 @@ const LANGUAGES: &[Grammar] = &[
         tree_sitter_python::LANGUAGE.into()
     }),
     ("c", "c h", || tree_sitter_c::LANGUAGE.into()),
-    ("cpp", "cpp cxx cc hpp hh hxx", || {
-        tree_sitter_cpp::LANGUAGE.into()
-    }),
+    (
+        "cpp",
+        "cpp cxx cc c++ cp hpp hh hxx h++ ipp tpp tcc txx inl cppm ccm cxxm c++m ixx",
+        || tree_sitter_cpp::LANGUAGE.into(),
+    ),
     ("csharp", "cs", || tree_sitter_c_sharp::LANGUAGE.into()),
     ("kotlin", "kt kts", || {
         tree_sitter_kotlin_ng::LANGUAGE.into()
@@ -60,6 +62,13 @@ pub fn identify(path: &str, executable: bool) -> Option<&'static str> {
         .extension()
         .and_then(|ext| ext.to_str())
         .unwrap_or_default();
+    // Keep authored templates under the same checks as their source language.
+    // An arbitrary .in data file must not be mistaken for code.
+    if suffix.eq_ignore_ascii_case("in") {
+        let stem = p.file_stem()?.to_str()?;
+        let lang = source_language(stem.rsplit_once('.')?.1)?;
+        return matches!(lang, "rust" | "cpp" | "c" | "python").then_some(lang);
+    }
     if executable && suffix.is_empty() {
         return Some("script");
     }
@@ -68,6 +77,14 @@ pub fn identify(path: &str, executable: bool) -> Option<&'static str> {
         .any(|ext| ext.eq_ignore_ascii_case(suffix))
     {
         return Some("lines");
+    }
+    source_language(suffix)
+}
+
+fn source_language(suffix: &str) -> Option<&'static str> {
+    // Unix toolchains conventionally use an uppercase C for C++ sources.
+    if suffix == "C" {
+        return Some("cpp");
     }
     LANGUAGES.iter().find_map(|&(lang, list, _)| {
         list.split_whitespace()

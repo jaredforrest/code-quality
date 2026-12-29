@@ -38,7 +38,7 @@ pub fn findings(parsers: &mut Parsers, lang: &'static str, data: &[u8]) -> Resul
     let (grammar, restricted) = match lang {
         "script" if !data.starts_with(b"#!") => return Ok(rows),
         "script" => interpreter(data),
-        "python" | "c" => (lang, Some(lang)),
+        "python" | "c" | "cpp" => (lang, Some(lang)),
         _ => (lang, None),
     };
     let count = data.iter().filter(|&&c| c == b'\n').count()
