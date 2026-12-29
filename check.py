@@ -132,7 +132,14 @@ def read_blob(proc, item):
         raise ValueError("incomplete Git blob")
     if generated(data, html):
         return None
-    return list(findings(lang, data))
+    rows = list(findings(lang, data))
+    if lang == "script" and data.startswith(b"#!") and re.search(
+        rb"(?:^|[/\s])(?:python|pypy)[0-9.]*(?:\s|$)", data.partition(b"\n")[0]
+    ):
+        lang = "python"
+    if lang in {"c", "python"}:
+        rows.append(("rust-required", lang, 1, 1))
+    return rows
 
 
 def audit(base, head):
@@ -176,6 +183,9 @@ def main():
         for path in skipped:
             print(f"  Skipped generated file {path!a}")
         for path, rule, name, value, line in issues:
+            if rule == "rust-required":
+                print(f"  {path!a}: use Rust for new {name} sources and headers")
+                continue
             print(f"  {path!a}:{line} {name!a} {rule} {value} > {LIMITS[rule]}")
     return int(bool(options.base and issues))
 

@@ -7,7 +7,7 @@ from tree_sitter_language_pack import get_parser
 
 SUFFIXES = {
     "rust": "rs",
-    "python": "py pyi",
+    "python": "py pyi pyw",
     "c": "c h",
     "cpp": "cpp cxx cc hpp hh hxx",
     "csharp": "cs",
@@ -38,7 +38,7 @@ EXCLUDE = {
     "dist",
     "target",
 }
-LIMITS = {"file": 200, "body": 60, "decisions": 15, "depth": 4}
+LIMITS = {"rust-required": 0, "file": 200, "body": 60, "decisions": 15, "depth": 4}
 FUNCTIONS = {
     "function_definition",
     "function_item",

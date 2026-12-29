@@ -96,3 +96,18 @@ cd ../your-project
 Omit the base for a full inventory with a successful exit code. Supply two committed
 revisions with `--base` and `--head` to fail on regressions. Uncommitted edits are
 excluded. JSON issues contain path, rule, name, measured value and starting line.
+
+## Rust migration
+
+Write new first-party C or Python functionality in Rust. The shared
+`rust-required` check rejects new .c, .h, .py, .pyi and .pyw files and
+executable extensionless Python scripts with a Python or PyPy shebang.
+Existing sources can be maintained or renamed in the same language. Removing
+one closes its exception. Adding it back in a later push fails. Full scans
+list the remaining migration inventory alongside structural findings.
+
+The generated and vendor exclusions above still apply. Keep unavoidable
+native ABI declarations in existing headers or generate them from Rust.
+New exceptions require review in this shared policy. No directory-wide
+exception is made for tests or build tooling. Embedded snippets inside
+other languages and upstream Git submodules need separate review.

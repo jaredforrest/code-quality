@@ -77,5 +77,54 @@ class GeneratedFiles(unittest.TestCase):
         self.assertEqual(scan(), {"files": 0, "issues": [], "generated": [file.name]})
         self.assertEqual(scan("--base", "HEAD^")["generated"], [file.name])
         git("commit", "-qam", "manual again")
-        self.assertEqual(scan("--base", "HEAD^", code=1)["issues"][0][3], 201)
+        issues = scan("--base", "HEAD^", code=1)["issues"]
+        self.assertEqual([(r[1], r[3]) for r in issues], [("file", 201), ("rust-required", 1)])
         self.assertEqual(scan("--head", "HEAD^^")["issues"][0][3], 213)
+
+    def test_rust_required(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            self.exercise_languages(repo)
+
+    def exercise_languages(self, repo):
+        def commit(message):
+            subprocess.run(["git", "add", "."], cwd=repo, check=True)
+            subprocess.run(
+                ["git", "-c", "user.name=T", "-c", "user.email=t@example.org",
+                 "commit", "-qm", message], cwd=repo, check=True,
+            )
+
+        def rejected(expected):
+            script = Path(__file__).with_name("check.py")
+            run = subprocess.run(
+                [sys.executable, script, "--json", "--base", "HEAD^"],
+                cwd=repo, capture_output=True,
+            )
+            self.assertEqual(run.returncode, int(bool(expected)), run.stderr)
+            issues = json.loads(run.stdout)["issues"]
+            self.assertEqual([(r[0], r[1]) for r in issues],
+                             [(name, "rust-required") for name in expected])
+
+        subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+        (repo / "old.c").write_text("int old;")
+        commit("base")
+        (repo / "old.c").write_text("int changed;")
+        (repo / "vendor").mkdir()
+        (repo / "vendor/lib.c").write_text("int lib;")
+        (repo / "generated.py").write_text("# @generated")
+        (repo / "tool.rs").write_text("fn main() {}")
+        (repo / "run").write_text("#!/bin/sh")
+        (repo / "run").chmod(0o755)
+        commit("allowed")
+        rejected([])
+        (repo / "run").write_text("#!/usr/bin/env -S python3 -B")
+        for name in ("a.c", "b.h", "c.py", "d.pyi", "e.pyw"):
+            (repo / name).touch()
+        commit("new code")
+        rejected(["a.c", "b.h", "c.py", "d.pyi", "e.pyw", "run"])
+        (repo / "old.c").unlink()
+        commit("remove")
+        rejected([])
+        (repo / "old.c").write_text("int changed;")
+        commit("restore")
+        rejected(["old.c"])
