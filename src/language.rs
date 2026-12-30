@@ -69,11 +69,14 @@ pub fn identify(path: &str, executable: bool) -> Option<&'static str> {
     // An arbitrary .in data file must not be mistaken for code.
     if suffix.eq_ignore_ascii_case("in") {
         let stem = p.file_stem()?.to_str()?;
-        let lang = source_language(stem.rsplit_once('.')?.1)?;
-        return matches!(lang, "rust" | "cpp" | "c" | "python").then_some(lang);
+        let inner = stem.rsplit_once('.')?.1;
+        return source_language(inner).or_else(|| crate::policy::extra(inner));
     }
-    if executable && suffix.is_empty() {
+    if suffix.is_empty() {
         return Some("script");
+    }
+    if let Some(kind) = crate::policy::extra(suffix) {
+        return Some(kind);
     }
     if LINES
         .split_whitespace()

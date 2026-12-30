@@ -75,7 +75,7 @@ are applied first and do not appear in that list.
   sanitizer runs and release builds for project-specific CI or scheduled checks.
 
 These review items require project tooling and human judgment. The shared job
-enforces the four structural limits and the [Rust migration rule](#rust-migration).
+enforces structural limits, language restrictions and Cargo artifact checks.
 
 ## Use
 
@@ -185,3 +185,19 @@ The `cargo-artifact` rule flags tracked `.rlib`, `.rmeta` and
 the binary data. Other generated target files remain outside source metrics.
 Python interpreter headers are checked even on executables with unfamiliar
 extensions and scripts named as other languages.
+
+## Language boundaries
+
+Use Rust for general logic, Nix for configuration and Nushell for small scripts.
+Use TypeScript for browser and desktop integration. Compile it during the build
+when the host needs JavaScript. Keep Kotlin and Swift at Android and Apple
+boundaries, QML in the UI, assembly at hardware boundaries and SQL in data access.
+
+The shared language gate rejects new JS (including CommonJS, modules and JSX),
+Java, shell, PowerShell, Batch, Perl and AWK sources. It also reports recognised
+non-approved languages, including Go, C#, Ruby, Lua, PHP and Scala. TypeScript
+includes .ts, .mts, .cts and .tsx. Source templates and extensionless interpreter
+scripts are checked even without an executable bit. Unknown suffixes, embedded
+code, patch contents and submodules still require review. The original C, C++
+and Python gate remains active. Existing findings are reported in full audits,
+and the incremental gate prevents new findings while migrations proceed.

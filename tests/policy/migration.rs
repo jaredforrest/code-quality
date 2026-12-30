@@ -38,7 +38,7 @@ fn language_policy_tracks_reintroductions_and_interpreter_changes() {
     repo.file("tool.rs", "fn main() {}");
     repo.executable("run", "#!/bin/sh");
     repo.commit();
-    repo.diff(0);
+    assert!(repo.diff(1).contains("replace bash"));
     repo.executable("run", "#!/usr/bin/env -S python3 -B");
     for name in ["a.c", "b.h", "c.py", "d.pyi", "e.pyw"] {
         repo.file(name, "");
@@ -159,7 +159,7 @@ fn detects_disguised_python_and_cargo_cache_files() {
     repo.file("demo/target/generated.rs", "generated");
     repo.commit();
     let report = repo.diff(1);
-    assert!(report.contains("Found 5 violations."), "{report}");
+    assert!(report.contains("Found 6 violations."), "{report}");
     assert_eq!(report.matches("use Rust").count(), 2);
     assert_eq!(report.matches("remove the Cargo build output").count(), 3);
 }

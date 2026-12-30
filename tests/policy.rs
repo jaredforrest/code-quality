@@ -10,6 +10,8 @@ use std::{
 
 #[path = "policy/generated.rs"]
 mod generated;
+#[path = "policy/languages.rs"]
+mod languages;
 #[path = "policy/metrics.rs"]
 mod metrics;
 #[path = "policy/migration.rs"]

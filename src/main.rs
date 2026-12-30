@@ -3,6 +3,7 @@ mod generated;
 mod git;
 mod language;
 mod metrics;
+mod policy;
 mod push;
 mod syntax;
 
@@ -68,6 +69,12 @@ fn text(report: &audit::Report) {
     }
     for (path, (rule, name, value, line)) in &report.issues {
         let path = quote(path, false);
+        if *rule == "language" {
+            println!(
+                "  {path}: replace {name} with Rust, Nix, Nushell or TypeScript as appropriate"
+            );
+            continue;
+        }
         if *rule == "cargo-artifact" {
             println!("  {path}: remove the Cargo build output from Git");
         } else if *rule == "rust-required" {

@@ -1,7 +1,6 @@
 use crate::{language, syntax::*};
 use anyhow::{Context, Result};
-use regex::bytes::Regex;
-use std::{collections::HashMap, sync::LazyLock};
+use std::collections::HashMap;
 use tree_sitter::{Node, Parser};
 
 pub type Finding = (&'static str, String, usize, usize);
@@ -17,31 +16,13 @@ pub fn limit(rule: &str) -> usize {
 }
 pub type Parsers = HashMap<&'static str, Parser>;
 
-static PYTHON: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?-u)(?:^|[/\s])(?:python|pypy)[0-9.]*(?:\s|$)").unwrap());
-
-fn interpreter(data: &[u8]) -> (&'static str, Option<&'static str>) {
-    let header = data.split(|&ch| ch == b'\n').next().unwrap_or_default();
-    let text = String::from_utf8_lossy(header);
-    let grammar = if text.contains("python") {
-        "python"
-    } else if text.contains("sh") {
-        "bash"
-    } else {
-        "lines"
-    };
-    (grammar, PYTHON.is_match(header).then_some("python"))
-}
-
 pub fn findings(parsers: &mut Parsers, lang: &'static str, data: &[u8]) -> Result<Vec<Finding>> {
     let mut rows = Vec::new();
-    let (grammar, restricted) = match lang {
-        "script" if !data.starts_with(b"#!") => return Ok(rows),
-        _ if data.starts_with(b"#!") && interpreter(data).1.is_some() => ("python", Some("python")),
-        "script" => interpreter(data),
-        "python" | "c" | "cpp" => (lang, Some(lang)),
-        _ => (lang, None),
-    };
+    let kind = crate::policy::resolve(lang, data);
+    if kind == "data" {
+        return Ok(rows);
+    }
+    let grammar = crate::policy::grammar(kind);
     let count = data.iter().filter(|&&c| c == b'\n').count()
         + usize::from(!data.is_empty() && !data.ends_with(b"\n"));
     if count > limit("file") {
@@ -57,8 +38,8 @@ pub fn findings(parsers: &mut Parsers, lang: &'static str, data: &[u8]) -> Resul
             .context("Tree-sitter did not return a syntax tree")?;
         measure(tree.root_node(), data, &mut rows);
     }
-    if let Some(name) = restricted {
-        rows.push(("rust-required", name.to_owned(), 1, 1));
+    if let Some(rule) = crate::policy::restriction(kind) {
+        rows.push((rule, kind.to_owned(), 1, 1));
     }
     Ok(rows)
 }
