@@ -11,6 +11,8 @@ use std::{
 pub struct Blob {
     pub lang: &'static str,
     pub html: bool,
+    pub size: usize,
+    pub test: bool,
     oid: String,
 }
 
@@ -31,7 +33,7 @@ pub fn snapshot(reference: &str) -> Result<BTreeMap<Vec<u8>, Blob>> {
         "invalid revision"
     );
     let mut files = BTreeMap::new();
-    let listing = git(&["ls-tree", "-rz", reference])?;
+    let listing = git(&["ls-tree", "-rlz", reference])?;
     for entry in listing.split(|&b| b == 0).filter(|s| s.starts_with(b"100")) {
         let index = entry
             .iter()
@@ -40,7 +42,15 @@ pub fn snapshot(reference: &str) -> Result<BTreeMap<Vec<u8>, Blob>> {
         let meta = std::str::from_utf8(&entry[..index])?;
         let path = &entry[index + 1..];
         let name = String::from_utf8_lossy(path);
-        if let Some(lang) = language::identify(&name, meta.starts_with("100755 ")) {
+        let size: usize = meta
+            .split_whitespace()
+            .nth(3)
+            .context("missing size")?
+            .parse()?;
+        let lang = language::identify(&name, meta.starts_with("100755 "));
+        if let Some(lang) =
+            lang.or_else(|| (size > crate::metrics::limit("size")).then_some("asset"))
+        {
             let oid = meta
                 .split_whitespace()
                 .nth(2)
@@ -50,6 +60,10 @@ pub fn snapshot(reference: &str) -> Result<BTreeMap<Vec<u8>, Blob>> {
                 path.to_vec(),
                 Blob {
                     lang,
+                    size,
+                    test: name.split('/').any(|p| matches!(p, "tests" | "benches"))
+                        || name.ends_with("_tests.rs")
+                        || name.ends_with("/tests.rs"),
                     html: name.to_ascii_lowercase().ends_with(".html"),
                     oid,
                 },
@@ -88,6 +102,17 @@ pub struct Batch {
     input: ChildStdin,
     output: BufReader<ChildStdout>,
 }
+impl Blob {
+    // Patterwick 9.6.1 launchers. The POSIX documentation is extracted by
+    // document-gradle-launcher. Updating either file requires policy review.
+    pub fn gradle_launcher(&self, path: &[u8]) -> bool {
+        matches!(
+            (path, self.oid.as_str()),
+            (b"gradlew", "6b947ee23f6526e508e1fd2aafd707ec8a6c2e23")
+                | (b"gradlew.bat", "5eed7ee8452842305a18a4eb967442683808226a")
+        )
+    }
+}
 impl Batch {
     pub fn open() -> Result<Self> {
         let mut child = Command::new("git")
@@ -96,8 +121,8 @@ impl Batch {
             .stdout(Stdio::piped())
             .spawn()?;
         Ok(Self {
-            input: child.stdin.take().unwrap(),
-            output: BufReader::new(child.stdout.take().unwrap()),
+            input: child.stdin.take().context("missing git stdin")?,
+            output: BufReader::new(child.stdout.take().context("missing git stdout")?),
             child,
         })
     }

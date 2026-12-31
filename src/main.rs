@@ -1,14 +1,18 @@
 mod audit;
+mod duplicates;
 mod generated;
 mod git;
 mod language;
 mod metrics;
+mod nushell;
 mod policy;
 mod push;
+mod rust;
+mod shape;
 mod syntax;
 
 use anyhow::{Context, Result, bail};
-use std::{fmt::Write, process::ExitCode};
+use std::process::ExitCode;
 
 // Keep Git's arbitrary path bytes distinct, including invalid UTF-8.
 fn quote(bytes: &[u8], json: bool) -> String {
@@ -16,6 +20,7 @@ fn quote(bytes: &[u8], json: bool) -> String {
     let mut output = delimiter.to_string();
     for chunk in bytes.utf8_chunks() {
         if json {
+            // INVARIANT: encoding a valid string to an in-memory JSON string cannot fail.
             let escaped = serde_json::to_string(chunk.valid()).unwrap();
             output.push_str(&escaped[1..escaped.len() - 1]);
         } else {
@@ -23,9 +28,9 @@ fn quote(bytes: &[u8], json: bool) -> String {
         }
         for byte in chunk.invalid() {
             if json {
-                write!(output, "\\udc{byte:02x}").unwrap();
+                output.push_str(&format!("\\udc{byte:02x}"));
             } else {
-                write!(output, "\\x{byte:02x}").unwrap();
+                output.push_str(&format!("\\x{byte:02x}"));
             }
         }
     }

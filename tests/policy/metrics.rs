@@ -133,7 +133,8 @@ fn authored_rust_templates_use_the_rust_grammar_and_ordinary_limits() {
     repo.commit();
     let report = repo.diff(1);
     for expected in [
-        "Checked 4 files. Found 4 violations.",
+        "Checked 4 files. Found 5 violations.",
+        "'nested.RS.IN':1 '' width 142 > 120",
         "'ok.rs.in':1 'render' body 61 > 60",
         "'nested.RS.IN':1 'page' decisions 16 > 15",
         "'large.rs.in':1 '' file 201 > 200",

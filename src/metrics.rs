@@ -1,4 +1,7 @@
-use crate::{language, syntax::*};
+use crate::{
+    language,
+    syntax::{blocks, branches, closures, functions, multi},
+};
 use anyhow::{Context, Result};
 use std::collections::HashMap;
 use tree_sitter::{Node, Parser};
@@ -7,27 +10,37 @@ pub type Finding = (&'static str, String, usize, usize);
 pub fn limit(rule: &str) -> usize {
     match rule {
         "file" => 200,
+        "width" => 120,
+        "parameters" => 5,
+        "booleans" => 1,
+        "chain" => 8,
+        "nu-file" => 80,
+        "nu-body" => 30,
+        "size" => 1_048_576,
+        "duplicate" => 14,
         "body" => 60,
         "decisions" => 15,
         "depth" => 4,
-        "rust-required" => 0,
+        "unwrap" | "placeholder" | "unsafe" | "glob" | "ignored-test" | "blanket-allow" => 0,
+        "rust-required" | "generated-transition" => 0,
         _ => unreachable!("unregistered rule"),
     }
 }
 pub type Parsers = HashMap<&'static str, Parser>;
 
-pub fn findings(parsers: &mut Parsers, lang: &'static str, data: &[u8]) -> Result<Vec<Finding>> {
+pub fn findings(
+    parsers: &mut Parsers,
+    lang: &'static str,
+    data: &[u8],
+    test: bool,
+) -> Result<Vec<Finding>> {
     let mut rows = Vec::new();
     let kind = crate::policy::resolve(lang, data);
     if kind == "data" {
         return Ok(rows);
     }
     let grammar = crate::policy::grammar(kind);
-    let count = data.iter().filter(|&&c| c == b'\n').count()
-        + usize::from(!data.is_empty() && !data.ends_with(b"\n"));
-    if count > limit("file") {
-        rows.push(("file", String::new(), count, 1));
-    }
+    crate::shape::lines(kind, data, &mut rows);
     if grammar != "lines" {
         let parser = parsers.entry(grammar).or_default();
         if parser.language().is_none() {
@@ -37,6 +50,9 @@ pub fn findings(parsers: &mut Parsers, lang: &'static str, data: &[u8]) -> Resul
             .parse(data, None)
             .context("Tree-sitter did not return a syntax tree")?;
         measure(tree.root_node(), data, &mut rows);
+        if kind == "rust" {
+            crate::rust::audit(tree.root_node(), data, test, &mut rows);
+        }
     }
     if let Some(rule) = crate::policy::restriction(kind) {
         rows.push((rule, kind.to_owned(), 1, 1));
@@ -51,10 +67,12 @@ fn measure(root: Node, data: &[u8], rows: &mut Vec<Finding>) {
         let index = stack.len();
         stack.extend(node.named_children(&mut cursor));
         stack[index..].reverse();
+        crate::shape::chain(node, rows);
         if !functions(node.kind()) && !closures(node.kind()) {
             continue;
         }
         let start = node.start_position().row + 1;
+        crate::shape::parameters(node, data, &label(node, data), rows);
         let length = node.end_position().row + 2 - start;
         let (decisions, depth) = complexity(node);
         for (rule, value) in [("body", length), ("decisions", decisions), ("depth", depth)] {

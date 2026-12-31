@@ -83,12 +83,15 @@ fn generated_to_manual_resets_the_baseline_and_uncommitted_changes_do_not_count(
         repo.scan(&["--json"], 0).trim(),
         r#"{"files": 0, "issues": [], "generated": ["manual.py"]}"#
     );
-    assert!(repo.diff(0).contains("Skipped generated file 'manual.py'"));
+    assert!(repo.diff(1).contains("generated-transition"));
     repo.commit();
     let report = repo.scan(&["--json", "--base", "HEAD^"], 1);
     assert_eq!(
         report.trim(),
-        r#"{"files": 1, "issues": [["manual.py", "file", "", 201, 1], ["manual.py", "rust-required", "python", 1, 1]], "generated": []}"#
+        concat!(
+            r#"{"files": 1, "issues": [["manual.py", "file", "", 201, 1], "#,
+            r#"["manual.py", "rust-required", "python", 1, 1]], "generated": []}"#
+        )
     );
     assert!(
         repo.scan(&["--head", "HEAD^^"], 0)

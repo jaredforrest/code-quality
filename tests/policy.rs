@@ -16,6 +16,8 @@ mod languages;
 mod metrics;
 #[path = "policy/migration.rs"]
 mod migration;
+#[path = "policy/strict.rs"]
+mod strict;
 
 struct Repo(PathBuf);
 

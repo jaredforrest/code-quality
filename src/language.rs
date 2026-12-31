@@ -120,6 +120,7 @@ fn exclude(path: &str, name: &str) -> bool {
 }
 
 pub fn grammar(name: &str) -> Language {
+    // INVARIANT: parser requests use keys from this same grammar registry.
     let (_, _, make) = LANGUAGES
         .iter()
         .find(|(lang, _, _)| *lang == name)

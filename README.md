@@ -11,6 +11,12 @@ including stricter limits, release checks and deployment safeguards.
 | Lines in a function, method or closure, including the signature | 60 |
 | Decision points per body | 15 |
 | Simultaneously nested control structures | 4 |
+| Characters per line | 120 |
+| Parameters per recognised signature | 5 |
+| Explicit Boolean parameters | 1 |
+| Consecutive method calls | 8 |
+| Nushell file / definition lines | 80 / 30 |
+| Blob size, including assets | 1 MiB |
 
 The check compares Git snapshots. New code must fit the limits. Existing violations
 can stay level or shrink. For example, a 260-line file can shrink to 240, after which
@@ -35,7 +41,7 @@ Hand-written Rust templates such as `cartridge.rs.in` get the same grammar,
 file, body, decision and depth checks as `.rs` sources. The checker reads the
 template itself, so keep substitutions compatible with the surrounding syntax.
 Also build and test the generated code. Other files ending in `.in` are checked
-only when their inner extension identifies a C, C++ or Python source below.
+when their inner extension identifies a supported source language.
 
 Other recognized sources including Nushell, PowerShell, SQL, stylesheets, markup,
 workflows and build configuration get file limits. See [src/language.rs](src/language.rs)
@@ -201,3 +207,24 @@ scripts are checked even without an executable bit. Unknown suffixes, embedded
 code, patch contents and submodules still require review. The original C, C++
 and Python gate remains active. Existing findings are reported in full audits,
 and the incremental gate prevents new findings while migrations proceed.
+
+## Enforcement and review
+
+Full inventories additionally flag repeated windows of 15 consecutive nonblank
+source lines, ignoring surrounding whitespace. Compare both locations before
+factoring code. Diff checks do not reconstruct a repository-wide duplicate index.
+Signature and chain checks depend on the parsed language. Nushell definitions use
+a brace scanner, with quoted text and comments ignored.
+
+Rust checks flag production placeholder macros, wildcard imports and unqualified
+unwrap or expect calls. Prefer returning a contextual error. Document genuinely
+infallible calls with a nearby `// INVARIANT:` comment explaining why failure
+cannot happen. Document unsafe blocks with a nearby `// SAFETY:` comment.
+These checks do not establish soundness. Tests still require safety explanations.
+Bare ignored tests and blanket warning suppressions are flagged as well.
+
+Changing an authored file to a generated marker fails the incremental check.
+The Gradle 9.6.1 launcher pair has a path and exact blob exception in src/git.rs.
+The Windows launcher is generated, and the POSIX launcher has its comments
+extracted into the wrapper guide. Review both when upgrading the wrapper.
+Generated artifacts are excluded from source metrics, subject to the blob cap.

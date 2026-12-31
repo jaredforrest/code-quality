@@ -39,7 +39,19 @@ fn compare(old: Vec<Finding>, mut new: Vec<Finding>) -> Vec<Finding> {
     new
 }
 
-fn scan(batch: &mut Batch, parsers: &mut Parsers, item: &Blob) -> Result<Option<Vec<Finding>>> {
+fn scan(
+    batch: &mut Batch,
+    parsers: &mut Parsers,
+    item: &Blob,
+    index: Option<&mut crate::duplicates::Index>,
+    path: &[u8],
+) -> Result<Option<Vec<Finding>>> {
+    if item.gradle_launcher(path) {
+        return Ok(None);
+    }
+    if item.size > metrics::limit("size") {
+        return Ok(Some(vec![("size", String::new(), item.size, 1)]));
+    }
     if item.lang == "cargo-artifact" {
         return Ok(Some(vec![("cargo-artifact", String::new(), 1, 1)]));
     }
@@ -47,7 +59,11 @@ fn scan(batch: &mut Batch, parsers: &mut Parsers, item: &Blob) -> Result<Option<
     if generated::skip(&data, item.html) {
         return Ok(None);
     }
-    metrics::findings(parsers, item.lang, &data).map(Some)
+    let mut rows = metrics::findings(parsers, item.lang, &data, item.test)?;
+    if let Some(index) = index {
+        index.inspect(path, item.lang, &data, &mut rows);
+    }
+    Ok(Some(rows))
 }
 
 pub fn run(base: Option<&str>, head: &str) -> Result<Report> {
@@ -59,22 +75,28 @@ pub fn run(base: Option<&str>, head: &str) -> Result<Report> {
     let mut batch = Batch::open()?;
     let mut report = Report::default();
     let mut parsers = Parsers::new();
+    let mut index = base.is_none().then(crate::duplicates::Index::default);
     for (path, current) in after {
         let prior = before.get(renamed.get(&path).unwrap_or(&path));
         if prior == Some(&current) {
             continue;
         }
-        let Some(rows) = scan(&mut batch, &mut parsers, &current)? else {
+        let old = match prior {
+            Some(blob) => scan(&mut batch, &mut parsers, blob, None, &path)?,
+            None => None,
+        };
+        let Some(rows) = scan(&mut batch, &mut parsers, &current, index.as_mut(), &path)? else {
+            if old.is_some() && !current.gradle_launcher(&path) {
+                report
+                    .issues
+                    .push((path.clone(), ("generated-transition", String::new(), 1, 1)));
+            }
             report.generated.push(path);
             continue;
         };
         report.files += 1;
-        let old = match prior {
-            Some(blob) => scan(&mut batch, &mut parsers, blob)?.unwrap_or_default(),
-            None => Vec::new(),
-        };
         report.issues.extend(
-            compare(old, rows)
+            compare(old.unwrap_or_default(), rows)
                 .into_iter()
                 .map(|row| (path.clone(), row)),
         );

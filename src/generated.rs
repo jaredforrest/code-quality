@@ -3,8 +3,10 @@ use html5gum::{DefaultEmitter, Token, Tokenizer};
 use regex::bytes::Regex;
 use std::sync::LazyLock;
 
+// INVARIANT: policy tests compile this constant pattern on every release.
 static COMMENT: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?-u)^(?://+|#+|/\*+|\*+|<!--|--|;+)[\s]*(.*)").unwrap());
+// INVARIANT: all generator marker alternatives compile in the header tests.
 static MARKER: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(concat!(
         r"(?i-u)^(?:this file (?:is|was) automatically generated\b|@generated\b|<auto[- ]?generated\b|",
@@ -13,6 +15,7 @@ static MARKER: LazyLock<Regex> = LazyLock::new(|| {
         r"(?:this file (?:is|was) )?auto[- ]?generated(?: file)?[.! ]*\bdo not edit\b)"
     )).unwrap()
 });
+// INVARIANT: policy tests compile this constant pattern on every release.
 static PANDOC: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?i-u)^pandoc(?: [0-9.]+)?$").unwrap());
 
@@ -31,6 +34,7 @@ fn header(prefix: &[u8]) -> bool {
         let Some(comment) = COMMENT.captures(line) else {
             break;
         };
+        // INVARIANT: the first capture is mandatory in COMMENT.
         let current = comment.get(1).unwrap().as_bytes();
         if MARKER.is_match(current) || MARKER.is_match(&[previous, b" ", current].concat()) {
             return true;
