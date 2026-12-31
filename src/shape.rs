@@ -61,9 +61,10 @@ pub fn parameters(node: Node, data: &[u8], name: &str, rows: &mut Vec<Finding>) 
         .child_by_field_name("parameters")
         .or_else(|| node.named_children(&mut cursor).find(|n| list(n.kind())));
     let parent = params.unwrap_or(node);
+    let declarations_only = params.is_none() || parent.kind() == "function_value_parameters";
     let args = parent
         .named_children(&mut cursor)
-        .filter(|n| params.is_some() || n.kind() == "parameter")
+        .filter(|n| !declarations_only || n.kind() == "parameter")
         .filter(argument);
     let (mut total, mut flags) = (0, 0);
     for arg in args {

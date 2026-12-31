@@ -114,3 +114,21 @@ fn duplication_audits_report_one_start_and_the_source() {
     );
     assert!(report.contains("Found 1 violations"));
 }
+
+#[test]
+fn kotlin_defaults_and_modifiers_are_not_extra_parameters() {
+    let repo = Repo::new();
+    repo.file(
+        "Shape.kt",
+        "fun draw(a: Int, b: Int, c: Int = 1, d: Int = f(1, 2), vararg e: Int) {}",
+    );
+    repo.commit();
+    assert!(repo.scan(&[], 0).contains("Found 0 violations"));
+    repo.file(
+        "Shape.kt",
+        "fun draw(a: Int, b: Int, c: Int = 1, d: Int = f(1, 2), e: Int, vararg f: Int) {}",
+    );
+    repo.commit();
+    let report = repo.diff(1);
+    assert!(report.contains("parameters 6"), "{report}");
+}
