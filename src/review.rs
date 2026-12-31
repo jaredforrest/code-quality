@@ -15,13 +15,24 @@ pub enum Reason {
     Boot,
     Artwork,
     Evidence,
+    Generated,
+    VectorOrCapture,
 }
-use Reason::{Artwork, Boot, Evidence, Frozen, Jni};
+use Reason::{Artwork, Boot, Evidence, Frozen, Generated, Jni, VectorOrCapture};
 
 // Project maintainers review these pins on any content or finding change.
 // The second digest includes line, count, symbol and the rule's measured value.
 #[rustfmt::skip]
 const PINS: &[(&str,&str,Reason)] = &[
+    ("2de3bfc3a20c45dcb54123cbddf0faef4c90c82c", "4a48ebe43511dfef94a18ba95e3fd4ee6455a498", VectorOrCapture),
+    ("0704f848177eedc31a4a1b03d7a2b4a4e9bd5532", "a64939e6b7e7126acec2c14e33408bd4a25ed1c4", VectorOrCapture),
+    ("f77d533e8b5574d28ebb7cc496e582cfd55a3fef", "677fbd2b5909a26b1558192107ab33eeec8b89e4", Generated),
+    ("b9599858d1504dedee9a05225032363634b399c6", "6aaa84a2cd59091614221739d87c6dc2e552a0de", VectorOrCapture),
+    ("0a5cefdce2686e538b92cd35bc36cadcb5ec7c6d", "787b1252d3fd40e7c29a4857d5fe6e7b5793d143", VectorOrCapture),
+    ("5d772d6d009ee887fc6cf707f7e7016ac8291ef5", "46ac0b2fe8e83cba07f4b531168a6f6ef832fbc0", Generated),
+    ("c06e7492af21069a07564d87f21a28fb04f8da33", "693bb1565adb6d3ee58cd58f9ac2639b46dcab0c", Generated),
+    ("c89ba40926ff65b7ec1241dc78fedfb3d94a61f2", "dec5e8d453dfc61226a3b14484863bacdaccb460", Generated),
+    ("1d61c86187c24c78bbddaa7c3ae48c834475d478", "7446f94241a207b17173eeec214268fedc60910e", Generated),
     ("03dd95d87bb9e1345799cc68ad60cefe3cdf58bd", "446ff231fd19227dc8d29c1dad9d39ea397a39f7", Jni),
     ("efc5d07fcbfe27f0826f9d1ea4de99abc0dc0e1d", "2a590aaccc2a31a5ea048af80521bfd9db888d12", Frozen),
     ("c913a8394c083bbb7d5678675973e27e5c88af3b", "aabd734d59efd6287bf6ecaf09b8d7c926e19af9", Frozen),
@@ -41,6 +52,7 @@ const PINS: &[(&str,&str,Reason)] = &[
 pub enum Project {
     Solver,
     System,
+    Android,
     Other,
 }
 
@@ -48,6 +60,8 @@ pub fn project(files: &BTreeMap<Vec<u8>, Blob>) -> Project {
     let has = |name: &str| files.contains_key(name.as_bytes());
     if has("flake.nix") && has("nixos/cargo-cache.nix") {
         Project::System
+    } else if has("settings.gradle.kts") && has("build.gradle.kts") && has("gradlew") {
+        Project::Android
     } else if has("Cargo.toml")
         && files
             .get(b"rust-toolchain.toml".as_slice())
@@ -67,12 +81,15 @@ impl Reason {
             Boot => "Measured boot input. Retire during TPM maintenance.",
             Artwork => "Desktop artwork. Review on asset replacement.",
             Evidence => "Retained test output. Review with the evidence set.",
+            Generated => "Generated catalogue or navigation index. Review after regeneration.",
+            VectorOrCapture => "Android vector asset or device evidence. Review on replacement.",
         }
     }
     fn project(self) -> Project {
         match self {
             Frozen | Jni => Project::Solver,
             Boot | Artwork | Evidence => Project::System,
+            Generated | VectorOrCapture => Project::Android,
         }
     }
 }
