@@ -64,7 +64,7 @@ pub fn snapshot(reference: &str) -> Result<BTreeMap<Vec<u8>, Blob>> {
                     test: name.split('/').any(|p| matches!(p, "tests" | "benches"))
                         || name.ends_with("_tests.rs")
                         || name.ends_with("/tests.rs"),
-                    html: name.to_ascii_lowercase().ends_with(".html"),
+                    html: language::html(&name),
                     oid,
                 },
             );

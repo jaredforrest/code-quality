@@ -15,6 +15,9 @@ fn executable(mime: &[u8]) -> bool {
         b"application/javascript",
         b"text/ecmascript",
         b"application/ecmascript",
+        b"text/jscript",
+        b"application/x-javascript",
+        b"text/x-javascript",
     ]
     .iter()
     .any(|v| key.eq_ignore_ascii_case(v))
@@ -25,6 +28,13 @@ pub fn html(data: &[u8], rows: &mut Vec<Finding>) {
     emitter.naively_switch_states(true);
     let mut script = false;
     for token in Tokenizer::new_with_emitter(data, emitter).flatten() {
+        if let Token::StartTag(tag) = &token {
+            for (key, attr) in &tag.attributes {
+                if executable_attribute(key, &attr.value) {
+                    rows.push(("language", "HTML JavaScript attribute".into(), 1, 1));
+                }
+            }
+        }
         match token {
             Token::StartTag(tag) if tag.name.as_slice() == b"script" => {
                 let ty = tag
@@ -80,4 +90,46 @@ fn script_body(bytes: &[u8]) -> bool {
         rest = body[end + 2..].trim_ascii_start();
     }
     !rest.is_empty()
+}
+
+fn executable_attribute(key: &[u8], value: &[u8]) -> bool {
+    let text = value.trim_ascii();
+    if matches!(
+        key,
+        b"href" | b"src" | b"action" | b"formaction" | b"xlink:href"
+    ) {
+        let scheme = text
+            .iter()
+            .filter(|&&b| !matches!(b, b'\n' | b'\r' | b'\t'))
+            .take(11);
+        return scheme
+            .copied()
+            .collect::<Vec<_>>()
+            .eq_ignore_ascii_case(b"javascript:");
+    }
+    !text.is_empty()
+        && matches!(
+            key,
+            b"onclick"
+                | b"onerror"
+                | b"onload"
+                | b"onchange"
+                | b"oninput"
+                | b"onfocus"
+                | b"onblur"
+                | b"onsubmit"
+                | b"onkeydown"
+                | b"onkeyup"
+                | b"onmouseover"
+                | b"onmouseout"
+                | b"onmousedown"
+                | b"onmouseup"
+                | b"onpointerdown"
+                | b"onpointerup"
+                | b"ontouchstart"
+                | b"ontouchend"
+                | b"ondblclick"
+                | b"oncontextmenu"
+                | b"onscroll"
+        )
 }

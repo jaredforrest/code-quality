@@ -12,7 +12,7 @@ const EXCLUDED: &[&str] = &[
     "target",
 ];
 const LINES: &str = concat!(
-    "nu ps1 yaml yml toml cmake gradle sql vue svelte css scss html dart zig ",
+    "nu ps1 yaml yml toml cmake gradle sql vue svelte css scss html htm dart zig ",
     "m mm pl ex exs hs r fs clj asm s bat cmd fish zsh xml"
 );
 type Grammar = (&'static str, &'static str, fn() -> Language);
@@ -68,9 +68,7 @@ pub fn identify(path: &str, executable: bool) -> Option<&'static str> {
     // Keep authored templates under the same checks as their source language.
     // An arbitrary .in data file must not be mistaken for code.
     if suffix.eq_ignore_ascii_case("in") {
-        let stem = p.file_stem()?.to_str()?;
-        let inner = stem.rsplit_once('.')?.1;
-        return source_language(inner).or_else(|| crate::policy::extra(inner));
+        return template(p, path);
     }
     if name == "strings.xml" && path.starts_with("docs/localization/drafts/") {
         return Some("translation");
@@ -105,10 +103,7 @@ fn exclude(path: &str, name: &str) -> bool {
     if path.split('/').any(|p| EXCLUDED.contains(&p)) {
         return true;
     }
-    if [".min.js", ".min.css", ".d.ts"]
-        .iter()
-        .any(|s| name.ends_with(s))
-    {
+    if [".min.css", ".d.ts"].iter().any(|s| name.ends_with(s)) {
         return true;
     }
     if name.ends_with(".toml") && matches!(path.split('/').next(), Some("docs" | "test-data")) {
@@ -140,4 +135,18 @@ fn cargo_artifact(path: &str, name: &str) -> bool {
         .split('/')
         .any(|p| p != "target" && EXCLUDED.contains(&p));
     !vendored && (name == ".rustc_info.json" || name.ends_with(".rlib") || name.ends_with(".rmeta"))
+}
+
+pub fn html(path: &str) -> bool {
+    let lower = path.to_ascii_lowercase();
+    let base = lower.strip_suffix(".in").unwrap_or(&lower);
+    base.ends_with(".html") || base.ends_with(".htm")
+}
+
+fn template(p: &Path, path: &str) -> Option<&'static str> {
+    if html(path) {
+        return Some("lines");
+    }
+    let inner = p.file_stem()?.to_str()?.rsplit_once('.')?.1;
+    source_language(inner).or_else(|| crate::policy::extra(inner))
 }

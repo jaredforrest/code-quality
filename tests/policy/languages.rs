@@ -74,3 +74,23 @@ fn data_slots_are_not_programs() {
         "{report}"
     );
 }
+
+#[test]
+fn javascript_in_html_and_minified_sources() {
+    let repo = Repo::new();
+    repo.file(
+        "ok.htm",
+        r#"<a href="app.js" data-onclick="doit()" once="yes">Open</a>"#,
+    );
+    repo.commit();
+    repo.scan(&[], 0);
+    repo.file("client.min.js", "run()");
+    repo.file("link.HTM", r#"<a HREF=" JaVa&#x09;script:go()">Go</a>"#);
+    repo.file("form.html.in", r#"<button onClick="run()">Run</button>"#);
+    repo.file("app.htm.in", "<script type=text/jscript>go()</script>");
+    repo.commit();
+    let report = repo.diff(1);
+    for name in ["client.min.js", "link.HTM", "form.html.in", "app.htm.in"] {
+        assert!(report.contains(name), "{report}");
+    }
+}

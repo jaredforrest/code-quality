@@ -238,3 +238,7 @@ outside the comment is still checked. In Android localization drafts under
 `docs/localization/drafts/`, a complete named string element in `strings.xml`
 is translated data. Its contents are exempt from code width checks because
 inserting whitespace can change the translation. File limits still apply.
+
+Authored minified JS is checked. HTML, HTM and their .in templates are also
+checked for common event handlers and JavaScript URLs. This is a migration
+check and cannot validate every form of dynamic script execution.
