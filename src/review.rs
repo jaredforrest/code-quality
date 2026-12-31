@@ -16,14 +16,18 @@ pub enum Reason {
     Artwork,
     Evidence,
     Generated,
+    AndroidJni,
     VectorOrCapture,
 }
-use Reason::{Artwork, Boot, Evidence, Frozen, Generated, Jni, VectorOrCapture};
+use Reason::{AndroidJni, Artwork, Boot, Evidence, Frozen, Generated, Jni, VectorOrCapture};
 
 // Project maintainers review these pins on any content or finding change.
 // The second digest includes line, count, symbol and the rule's measured value.
 #[rustfmt::skip]
 const PINS: &[(&str,&str,Reason)] = &[
+    ("c20071e844844936d7d56a6ff11137c1c11801a3", "9bea87c1b70dd1ad053bd4ed8cc7a6d4322e5a5d", VectorOrCapture),
+    ("ac8c4ae475d118c4497179127324d70097ffd064", "c13aa7c51ce7c089238197daec2d9310a3003293", AndroidJni),
+    ("d29bc6a486fa4a65927e71c0f8b7628c4cce97f2", "116594d21be5e6de8fc1e02052b3c5e2223c1edf", AndroidJni),
     ("2de3bfc3a20c45dcb54123cbddf0faef4c90c82c", "4a48ebe43511dfef94a18ba95e3fd4ee6455a498", VectorOrCapture),
     ("0704f848177eedc31a4a1b03d7a2b4a4e9bd5532", "a64939e6b7e7126acec2c14e33408bd4a25ed1c4", VectorOrCapture),
     ("f77d533e8b5574d28ebb7cc496e582cfd55a3fef", "677fbd2b5909a26b1558192107ab33eeec8b89e4", Generated),
@@ -81,6 +85,7 @@ impl Reason {
             Boot => "Measured boot input. Retire during TPM maintenance.",
             Artwork => "Desktop artwork. Review on asset replacement.",
             Evidence => "Retained test output. Review with the evidence set.",
+            AndroidJni => "Android JNI entry point. Review with the native signature.",
             Generated => "Generated catalogue or navigation index. Review after regeneration.",
             VectorOrCapture => "Android vector asset or device evidence. Review on replacement.",
         }
@@ -89,7 +94,7 @@ impl Reason {
         match self {
             Frozen | Jni => Project::Solver,
             Boot | Artwork | Evidence => Project::System,
-            Generated | VectorOrCapture => Project::Android,
+            AndroidJni | Generated | VectorOrCapture => Project::Android,
         }
     }
 }
