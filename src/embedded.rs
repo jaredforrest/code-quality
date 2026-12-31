@@ -34,7 +34,7 @@ pub fn html(data: &[u8], rows: &mut Vec<Finding>) {
                     .unwrap_or_default();
                 script = executable(ty) && !tag.attributes.contains_key(b"src".as_slice());
             }
-            Token::String(s) if script && !s.value.trim_ascii().is_empty() => {
+            Token::String(s) if script && script_body(&s.value) => {
                 rows.push(("language", "inline JavaScript".into(), 1, 1));
                 script = false;
             }
@@ -67,4 +67,17 @@ pub fn nix(node: tree_sitter::Node, data: &[u8], rows: &mut Vec<Finding>) {
         1,
         node.start_position().row + 1,
     ));
+}
+
+// Empty build substitution slots are comments. A second token after the
+// placeholder is authored script and remains subject to the language policy.
+fn script_body(bytes: &[u8]) -> bool {
+    let mut rest = bytes.trim_ascii();
+    while let Some(body) = rest.strip_prefix(b"/*") {
+        let Some(end) = body.windows(2).position(|pair| pair == b"*/") else {
+            return true;
+        };
+        rest = body[end + 2..].trim_ascii_start();
+    }
+    !rest.is_empty()
 }

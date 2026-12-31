@@ -16,6 +16,12 @@ pub fn lines(kind: &str, data: &[u8], rows: &mut Vec<Finding>) {
     let mut count = 0;
     for (index, line) in source.lines().enumerate() {
         count += 1;
+        if kind == "translation"
+            && line.trim_start().starts_with("<string name=")
+            && line.trim_end().ends_with("</string>")
+        {
+            continue;
+        }
         if line.len() > limit("width") {
             check(rows, "width", "", line.chars().count(), index + 1);
         }

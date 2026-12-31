@@ -232,3 +232,9 @@ Generated artifacts are excluded from source metrics, subject to the blob cap.
 HTML audits identify inline executable script bodies separately from JSON data
 and externally loaded build outputs. Nix syntax checks flag common shell and
 Python script builders. Other forms of embedding still require review.
+
+A script tag holding only a block comment is an empty template slot. Text
+outside the comment is still checked. In Android localization drafts under
+`docs/localization/drafts/`, a complete named string element in `strings.xml`
+is translated data. Its contents are exempt from code width checks because
+inserting whitespace can change the translation. File limits still apply.

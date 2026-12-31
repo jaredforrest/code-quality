@@ -67,7 +67,9 @@ pub fn resolve(lang: &'static str, data: &[u8]) -> &'static str {
 
 pub fn grammar(lang: &'static str) -> &'static str {
     match lang {
-        "awk" | "perl" | "batch" | "powershell" | "unsupported" | "nushell" => "lines",
+        "translation" | "awk" | "perl" | "batch" | "powershell" | "unsupported" | "nushell" => {
+            "lines"
+        }
         other => other,
     }
 }
@@ -75,7 +77,7 @@ pub fn grammar(lang: &'static str) -> &'static str {
 pub fn restriction(lang: &str) -> Option<&'static str> {
     match lang {
         "rust" | "typescript" | "tsx" | "kotlin" | "swift" | "nix" | "qmljs" | "nushell"
-        | "lines" => None,
+        | "translation" | "lines" => None,
         "python" | "c" | "cpp" => Some("rust-required"),
         _ => Some("language"),
     }

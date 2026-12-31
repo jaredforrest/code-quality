@@ -49,3 +49,28 @@ fn embedded_sources_and_data_are_distinct() {
         "{report}"
     );
 }
+
+#[test]
+fn data_slots_are_not_programs() {
+    let repo = Repo::new();
+    repo.file("page.html", "<script> /*JS*/ </script>");
+    let data = format!(
+        r#"<string name="greeting">{}</string>"#,
+        "hello ".repeat(30)
+    );
+    repo.file(
+        "docs/localization/drafts/group/values-de/strings.xml",
+        &data,
+    );
+    repo.commit();
+    let report = repo.scan(&[], 0);
+    assert!(report.contains("Found 0 violations"), "{report}");
+    repo.file("page.html", "<script>/*JS*/alert(1)/*JS*/</script>");
+    repo.file("example.xml", &data);
+    repo.commit();
+    let report = repo.diff(1);
+    assert!(
+        report.contains("inline JavaScript") && report.contains("width"),
+        "{report}"
+    );
+}

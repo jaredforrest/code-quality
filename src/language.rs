@@ -72,6 +72,9 @@ pub fn identify(path: &str, executable: bool) -> Option<&'static str> {
         let inner = stem.rsplit_once('.')?.1;
         return source_language(inner).or_else(|| crate::policy::extra(inner));
     }
+    if name == "strings.xml" && path.starts_with("docs/localization/drafts/") {
+        return Some("translation");
+    }
     if suffix.is_empty() {
         return Some("script");
     }
