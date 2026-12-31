@@ -60,6 +60,9 @@ fn scan(
         return Ok(None);
     }
     let mut rows = metrics::findings(parsers, item.lang, &data, item.test)?;
+    if item.html {
+        crate::embedded::html(&data, &mut rows);
+    }
     if let Some(index) = index {
         index.inspect(path, item.lang, &data, &mut rows);
     }

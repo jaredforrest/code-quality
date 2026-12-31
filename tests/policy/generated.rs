@@ -64,7 +64,10 @@ fn recognize_pandoc_only_in_an_html_head() {
     repo.commit();
     assert_eq!(
         repo.scan(&["--json"], 0).trim(),
-        r#"{"files": 5, "issues": [], "generated": ["first.html", "second.html"]}"#
+        concat!(
+            r#"{"files": 5, "issues": [["script.html", "language", "inline JavaScript", 1, 1]], "#,
+            r#""generated": ["first.html", "second.html"]}"#
+        )
     );
 }
 

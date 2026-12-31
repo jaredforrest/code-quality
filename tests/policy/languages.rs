@@ -29,3 +29,23 @@ fn migrations_cover_templates_and_sourced_scripts() {
         assert!(report.contains(&format!("'{name}': replace")), "{report}");
     }
 }
+
+#[test]
+fn embedded_sources_and_data_are_distinct() {
+    let repo = Repo::new();
+    repo.file(
+        "index.html",
+        r#"<script type="application/json">{"a":1}</script><script src="built.js"></script>"#,
+    );
+    repo.file("ok.nix", r#"{ note = "writeShellScript"; }"#);
+    repo.commit();
+    assert!(repo.scan(&[], 0).contains("Found 0 violations"));
+    repo.file("inline.html", "<script type=module>alert(1);</script>");
+    repo.file("bad.nix", r#"pkgs.writeShellScript "name" "echo hello""#);
+    repo.commit();
+    let report = repo.diff(1);
+    assert!(
+        report.contains("Nix shell builder") && report.contains("inline JavaScript"),
+        "{report}"
+    );
+}

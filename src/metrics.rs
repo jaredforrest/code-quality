@@ -49,7 +49,7 @@ pub fn findings(
         let tree = parser
             .parse(data, None)
             .context("Tree-sitter did not return a syntax tree")?;
-        measure(tree.root_node(), data, &mut rows);
+        measure(tree.root_node(), data, &mut rows, kind);
         if kind == "rust" {
             crate::rust::audit(tree.root_node(), data, test, &mut rows);
         }
@@ -60,7 +60,7 @@ pub fn findings(
     Ok(rows)
 }
 
-fn measure(root: Node, data: &[u8], rows: &mut Vec<Finding>) {
+fn measure(root: Node, data: &[u8], rows: &mut Vec<Finding>, kind: &str) {
     let mut stack = vec![root];
     let mut cursor = root.walk();
     while let Some(node) = stack.pop() {
@@ -68,6 +68,9 @@ fn measure(root: Node, data: &[u8], rows: &mut Vec<Finding>) {
         stack.extend(node.named_children(&mut cursor));
         stack[index..].reverse();
         crate::shape::chain(node, rows);
+        if kind == "nix" {
+            crate::embedded::nix(node, data, rows);
+        }
         if !functions(node.kind()) && !closures(node.kind()) {
             continue;
         }

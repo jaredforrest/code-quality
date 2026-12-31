@@ -228,3 +228,7 @@ The Gradle 9.6.1 launcher pair has a path and exact blob exception in src/git.rs
 The Windows launcher is generated, and the POSIX launcher has its comments
 extracted into the wrapper guide. Review both when upgrading the wrapper.
 Generated artifacts are excluded from source metrics, subject to the blob cap.
+
+HTML audits identify inline executable script bodies separately from JSON data
+and externally loaded build outputs. Nix syntax checks flag common shell and
+Python script builders. Other forms of embedding still require review.
