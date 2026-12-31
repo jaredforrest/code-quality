@@ -9,6 +9,7 @@ use std::{cmp::Reverse, collections::HashMap};
 #[derive(Default)]
 pub struct Report {
     pub files: usize,
+    pub accepted: Vec<(Vec<u8>, Finding, crate::review::Reason)>,
     pub issues: Vec<(Vec<u8>, Finding)>,
     pub generated: Vec<Vec<u8>>,
 }
@@ -75,19 +76,21 @@ pub fn run(base: Option<&str>, head: &str) -> Result<Report> {
         Some(reference) => (git::snapshot(reference)?, git::renames(reference, head)?),
         None => Default::default(),
     };
+    let projects = (
+        crate::review::project(&before),
+        crate::review::project(&after),
+    );
     let mut batch = Batch::open()?;
     let mut report = Report::default();
     let mut parsers = Parsers::new();
     let mut index = base.is_none().then(crate::duplicates::Index::default);
     for (path, current) in after {
-        let prior = before.get(renamed.get(&path).unwrap_or(&path));
-        if prior == Some(&current) {
+        let previous = renamed.get(&path).unwrap_or(&path);
+        let prior = before.get(previous);
+        if (prior, previous, projects.0) == (Some(&current), &path, projects.1) {
             continue;
         }
-        let old = match prior {
-            Some(blob) => scan(&mut batch, &mut parsers, blob, None, &path)?,
-            None => None,
-        };
+        let old = baseline(&mut batch, &mut parsers, prior, previous, projects.0)?;
         let Some(rows) = scan(&mut batch, &mut parsers, &current, index.as_mut(), &path)? else {
             if old.is_some() && !current.gradle_launcher(&path) {
                 report
@@ -98,6 +101,12 @@ pub fn run(base: Option<&str>, head: &str) -> Result<Report> {
             continue;
         };
         report.files += 1;
+        if let Some(reason) = crate::review::accepted(projects.1, &path, &current.oid, &rows)? {
+            report
+                .accepted
+                .extend(rows.into_iter().map(|r| (path.clone(), r, reason)));
+            continue;
+        }
         report.issues.extend(
             compare(old.unwrap_or_default(), rows)
                 .into_iter()
@@ -106,4 +115,21 @@ pub fn run(base: Option<&str>, head: &str) -> Result<Report> {
     }
     batch.finish()?;
     Ok(report)
+}
+
+fn baseline(
+    batch: &mut Batch,
+    parsers: &mut Parsers,
+    prior: Option<&Blob>,
+    path: &[u8],
+    project: crate::review::Project,
+) -> Result<Option<Vec<Finding>>> {
+    let Some(blob) = prior else { return Ok(None) };
+    let mut found = scan(batch, parsers, blob, None, path)?;
+    if let Some(rows) = &mut found
+        && crate::review::accepted(project, path, &blob.oid, rows)?.is_some()
+    {
+        rows.clear();
+    }
+    Ok(found)
 }

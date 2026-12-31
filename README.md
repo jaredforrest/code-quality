@@ -242,3 +242,27 @@ inserting whitespace can change the translation. File limits still apply.
 Authored minified JS is checked. HTML, HTM and their .in templates are also
 checked for common event handlers and JavaScript URLs. This is a migration
 check and cannot validate every form of dynamic script execution.
+
+## Reviewed exceptions
+
+The shared checker reports reviewed exceptions separately. Full JSON reports
+with exceptions include `accepted` rows with a reason and a `raw_count` equal
+to accepted plus unresolved findings. Only unresolved findings appear in
+`issues`. The incremental gate compares against unresolved findings on the
+old path. An edited or relocated exception cannot inherit its old allowance.
+
+Maintainers review exact blobs in the appropriate project layout. In
+`src/review.rs` the first key is the Git blob ID. The second is the Git
+blob ID of compact JSON containing the relative path and the ordered list
+of finding tuples, including rule, symbol, measurement and location.
+Regenerate a key only after a fresh review. Private project contents stay
+in their own repositories.
+
+* Benchmark maintainers review frozen reference inputs with the protocol
+  and recheck the toolchain marker on upgrades.
+* The JVM binding maintainer checks the exported signature against Java.
+* The system maintainer retains measured boot inputs until a recovery-tested
+  TPM maintenance window, and reviews evidence and artwork on replacement.
+
+All changes to a pinned file invalidate its acceptance. A file that no longer
+violates any rule passes without an exception. Remove unused pins at review.

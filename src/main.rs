@@ -8,6 +8,7 @@ mod metrics;
 mod nushell;
 mod policy;
 mod push;
+mod review;
 mod rust;
 mod shape;
 mod syntax;
@@ -40,6 +41,7 @@ fn quote(bytes: &[u8], json: bool) -> String {
 }
 
 fn json(report: &audit::Report) {
+    let review = review_json(report);
     let issues = report
         .issues
         .iter()
@@ -59,7 +61,7 @@ fn json(report: &audit::Report) {
         .collect::<Vec<_>>()
         .join(", ");
     println!(
-        "{{\"files\": {}, \"issues\": [{issues}], \"generated\": [{generated}]}}",
+        "{{\"files\": {}, \"issues\": [{issues}], \"generated\": [{generated}]{review}}}",
         report.files
     );
 }
@@ -70,6 +72,13 @@ fn text(report: &audit::Report) {
         report.files,
         report.issues.len()
     );
+    for (path, (rule, _, _, line), reason) in &report.accepted {
+        println!(
+            "  Accepted {}:{line} {rule}. {}",
+            quote(path, false),
+            reason.description()
+        );
+    }
     for path in &report.generated {
         println!("  Skipped generated file {}", quote(path, false));
     }
@@ -134,4 +143,29 @@ fn main() -> ExitCode {
         eprintln!("code-quality: {err:#}");
         ExitCode::from(2)
     })
+}
+
+fn review_json(report: &audit::Report) -> String {
+    if report.accepted.is_empty() {
+        return String::new();
+    }
+    let rows = report
+        .accepted
+        .iter()
+        .map(|(path, (rule, name, value, line), reason)| {
+            serde_json::json!([
+                String::from_utf8_lossy(path),
+                rule,
+                name,
+                value,
+                line,
+                reason.description()
+            ])
+        })
+        .collect::<Vec<_>>();
+    let raw = report.issues.len() + rows.len();
+    format!(
+        ", \"accepted\": {}, \"raw_count\": {raw}",
+        serde_json::Value::Array(rows)
+    )
 }

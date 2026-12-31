@@ -13,7 +13,7 @@ pub struct Blob {
     pub html: bool,
     pub size: usize,
     pub test: bool,
-    oid: String,
+    pub oid: String,
 }
 
 fn git(args: &[&str]) -> Result<Vec<u8>> {
